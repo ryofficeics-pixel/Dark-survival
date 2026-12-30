@@ -31,13 +31,18 @@ function draw(id:string,f:Face){
     for(const x of [66,98]){
       if(f.blink||f.mood==='tidur'){g.beginPath();g.moveTo(x-8,80);g.quadraticCurveTo(x,87,x+8,80);line()}
       else if(f.mood==='senang'){g.beginPath();g.moveTo(x-8,84);g.quadraticCurveTo(x,70,x+8,84);line()}
+      else if(f.mood==='serius'){dot(g,'#fff',x,83,10,7);g.fillStyle=INK;g.beginPath();g.ellipse(x,83,4.5,6,0,0,7);g.fill()
+        g.beginPath();g.moveTo(x-11,76);g.lineTo(x+11,76);line()}
       else{const big=f.mood==='takut';dot(g,'#fff',x,80,big?12:9,big?15:12);g.fillStyle=INK;g.beginPath();g.ellipse(x+(big?0:2),82,big?3:4.5,big?4:7,0,0,7);g.fill()}
     }
     // alis
+    if(f.mood==='serius'){g.lineWidth=7;g.strokeStyle=INK;g.beginPath();g.moveTo(50,62);g.lineTo(77,73);g.moveTo(114,62);g.lineTo(87,73);g.stroke()}
     if(f.mood==='takut'||f.mood==='sakit'){g.beginPath();g.moveTo(54,66);g.lineTo(76,58);line();g.beginPath();g.moveTo(110,66);g.lineTo(88,58);line()}
     g.fillStyle='#e8907a';for(const x of [52,112]){g.beginPath();g.ellipse(x,96,7,4,0,0,7);g.fill()}
     if(style===3)box(g,hair,62,98,38,10,5)
     if(f.mood==='takut')dot(g,'#5a1c1c',82,104,f.open?9:6,f.open?11:7)
+    else if(f.mood==='serius'){const h=f.open?14:10;g.fillStyle='#fff';g.fillRect(68,96,28,h);g.lineWidth=4;g.strokeStyle=INK;g.strokeRect(68,96,28,h)
+      g.lineWidth=2;g.beginPath();g.moveTo(68,96+h/2);g.lineTo(96,96+h/2);for(const x of [75,82,89]){g.moveTo(x,96);g.lineTo(x,96+h)}g.stroke()}
     else if(f.mood==='senang'){g.beginPath();g.moveTo(68,98);g.quadraticCurveTo(82,f.open?124:114,96,98);g.closePath();g.fillStyle='#7a2a24';g.fill();line()}
     else if(f.mood==='sakit'){g.beginPath();g.moveTo(72,108);g.quadraticCurveTo(82,97,92,108);line();g.fillStyle='#fff6e4';g.fillRect(96,48,26,11);g.strokeRect(96,48,26,11);dot(g,'#8fd0f0',44,92,5,8)}
     else if(f.mood==='tidur')dot(g,'#5a1c1c',82,103,4,5)
