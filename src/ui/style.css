@@ -1,0 +1,20 @@
+*{box-sizing:border-box}
+body{margin:0;background:#12151f;color:#f1ece0;font:16px/1.4 system-ui,sans-serif}
+#app{max-width:430px;margin:auto;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+section{padding:0 12px}h1{margin:0}h2{font-size:17px;margin:16px 0 8px}
+button,.file{display:block;width:100%;min-height:48px;margin:6px 0;padding:10px;border:1px solid #47506b;border-radius:10px;background:#232a3d;color:inherit;font:inherit;text-align:center}
+button.primary{background:#b9551f;border-color:#e0813a;font-weight:700}
+button.on{background:#e0a83a;color:#1a1200}button:disabled{opacity:.4}
+.file input{display:block;width:100%;font-size:14px}
+.hero{padding:28px 12px 8px;text-align:center}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:6px 12px}.bar .icon{width:48px}
+.res{display:flex;justify-content:space-around;padding:6px;background:#1c2233;border-radius:8px}
+.bg{display:block;width:100%;aspect-ratio:13/10;object-fit:cover}.bg.night{filter:brightness(.45) hue-rotate(180deg)}
+.stage{min-height:200px;touch-action:manipulation}
+.card{background:#1c2233;border:1px solid #47506b;border-radius:10px;padding:12px}
+.danger,.warn{color:#ff8a6a}.warn{padding:8px 12px}
+.route{text-align:left}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mods button{margin:0;font-size:14px}
+.crew>div{margin:8px 0}.crew>div>div{display:flex;gap:6px}.crew button{margin:4px 0;font-size:14px}
+ul{padding-left:0;list-style:none}
+.log{margin:8px 12px;padding:4px 12px;background:#3a2230;border-radius:8px}
