@@ -7,7 +7,7 @@ import {move,place,recruit,setTask} from '../core/base'
 import {endDay,resolveNight,runPoints} from '../core/night'
 import {applyRunEnd,nextUnlock} from '../core/meta'
 import {exportSave,importSave,load,save} from '../save/store'
-import {crewName,showMap,showNight,showRv} from '../render/scene'
+import {crewName,showMap,showNight,showRv,showStreet} from '../render/scene'
 import {muted,sfx,toggleMute} from './sfx'
 
 const EMBED=!!(window as any).__BG
@@ -80,7 +80,8 @@ export async function start(root:HTMLElement){
     }
     if(r.phase==='jarah'){
       const s=r.scav!,ev=EVENTS.find(e=>e.id===s.eventId)!,risk=Math.round(dangerAt(s.risiko,s.depth)*100)
-      return [head,bag(r.res),h('img',{class:'bg',src:bgUrl(s.loc),alt:LOCATIONS[s.loc].nama}),h('section',{},
+      const walk=h('div',{class:'walk'});showStreet(walk,r)
+      return [head,bag(r.res),h('div',{class:'street'},h('img',{class:'bg',src:bgUrl(s.loc),alt:LOCATIONS[s.loc].nama}),walk),h('section',{},
         h('h2',{},`${LOCATIONS[s.loc].nama} · ruangan ${s.depth+1}`),h('p',{class:'card','data-testid':'card'},ev.teks),
         h('p',{},'Kantong:'),h('div',{'data-testid':'bag'},bag(s.bag)),
         h('p',{class:risk>=45?'danger':''},`Bahaya jika lanjut: ${risk}%. Gagal = kantong hilang.`),

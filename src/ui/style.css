@@ -18,3 +18,18 @@ button.on{background:#e0a83a;color:#1a1200}button:disabled{opacity:.4}
 .crew>div{margin:8px 0}.crew>div>div{display:flex;gap:6px}.crew button{margin:4px 0;font-size:14px}
 ul{padding-left:0;list-style:none}
 .log{margin:8px 12px;padding:4px 12px;background:#3a2230;border-radius:8px}
+/* gaya buku pop-up */
+body{background:#3b2a3f;color:#3a241a}
+#app>section,#app>header.hero,.res,.log{background-color:#fff3da;background-image:radial-gradient(#e9d6ae55 1px,transparent 1px);background-size:7px 7px}
+#app>section{margin:10px 8px;padding:6px 12px 12px;border-radius:14px;box-shadow:4px 6px 0 #0005}
+.bar{color:#fff3da}.hero{margin:10px 8px;border-radius:14px;box-shadow:4px 6px 0 #0005}
+.res{margin:0 8px 8px;border-radius:10px;box-shadow:3px 4px 0 #0005;font-weight:700}
+button,.file{background:#fffaf0;border:2px solid #3a241a;box-shadow:0 4px 0 #3a241a}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #3a241a}
+button.primary{background:#f08a3a;border-color:#3a241a;color:#2a140a}button.on{background:#ffd84a}
+.bar button{background:#fff3da}
+.card{background:#fffdf4;border:2px solid #3a241a;box-shadow:3px 4px 0 #3a241a55}
+.danger{color:#b8321a}.log{box-shadow:3px 4px 0 #0005}.warn{color:#ffd2c4}
+.bg,.stage canvas{border-block:6px solid #fff6e4;box-shadow:0 8px 0 #0004}
+.bar button{color:#3a241a}
+.street{position:relative}.street .walk{position:absolute;inset:6px 0;pointer-events:none}.walk canvas{width:100%!important;height:auto!important;border:0!important;box-shadow:none!important}
