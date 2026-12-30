@@ -1,11 +1,14 @@
 import 'pixi.js/unsafe-eval'
-import {Application,Container,Graphics,Text} from 'pixi.js'
+import {Application,Container,Graphics,Sprite,Text,Texture} from 'pixi.js'
+import {face,type Face} from './mood'
+import {faceKey,person} from './paper'
 import type {Run} from '../core/types'
 import {LOCATIONS,MODULES,SURVIVORS,STARTERS} from '../core/content'
 
 let ready:Promise<Application>|null=null,ticket=0
 function get(){
-  return ready??=(async()=>{const a=new Application();await a.init({width:360,height:380,backgroundAlpha:0,antialias:true,resolution:Math.min(devicePixelRatio,2),autoDensity:true});a.ticker.add(()=>{const t=performance.now()/260;const walk=(n:Container,i:number)=>{if(n.label==='bob'){n.scale.set(1-Math.sin(t+i)*.012,1+Math.sin(t+i)*.025);n.rotation=Math.sin(t/2+i)*.03}n.children.forEach((c,j)=>walk(c as Container,i*7+j+1))};walk(a.stage,0)});return a})()
+  return ready??=(async()=>{const a=new Application();await a.init({width:360,height:380,backgroundAlpha:0,antialias:true,resolution:Math.min(devicePixelRatio,2),autoDensity:true});a.ticker.add(()=>{const t=performance.now()/260;const walk=(n:Container,i:number)=>{if(n.label==='bob'){n.scale.set(1-Math.sin(t+i)*.012,1+Math.sin(t+i)*.025);n.rotation=Math.sin(t/2+i)*.03}
+  if(n.label==='face'){const x=n as Sprite,a=(x as any).actor as Actor;x.texture=frame(a.id,actorFace(a,performance.now()/1000))}n.children.forEach((c,j)=>walk(c as Container,i*7+j+1))};walk(a.stage,0)});return a})()
 }
 async function mount(slot:HTMLElement,w:number,h:number,draw:(root:Container)=>void){
   const mine=++ticket;const a=await get();if(mine!==ticket||!slot.isConnected)return
@@ -16,35 +19,18 @@ async function mount(slot:HTMLElement,w:number,h:number,draw:(root:Container)=>v
 const label=(t:string,x:number,y:number,size=16)=>{const n=new Text({text:t,style:{fontSize:size,fill:0xffffff,fontFamily:'system-ui',stroke:{color:0x000000,width:3}}});n.anchor.set(.5);n.position.set(x,y);return n}
 export const crewName=(id:string)=>[...STARTERS,...SURVIVORS].find(s=>s.id===id)?.nama??id
 
-const LOOK:Record<string,[number,number,number]>={ // baju, rambut, gaya
-  raka:[0xd2661f,0x1d130e,0],maya:[0x3f7d6a,0x2a1712,1],sari:[0xdfe6ee,0x3a2016,1],dewi:[0xc2486a,0x140d0a,2],
-  agus:[0x4a6fa5,0x241812,0],tono:[0x7a8a3a,0xb9b4ac,3],lina:[0x8a4fb0,0x1a100c,1],bimo:[0xc9a227,0x15100d,0]}
-/** Karakter kartun 2D, titik nol di kaki */
-export function chibi(id:string,task:string,hp=100){
-  const [baju,rambut,gaya]=LOOK[id]??LOOK.raka,c=new Container(),g=new Graphics(),O={color:0x3a241a,width:2},rim=new Graphics()
-  const shadow=new Graphics().ellipse(2,1,19,6).fill({color:0x2a140a,alpha:.35})
-  // tepi kertas putih mengikuti siluet
-  const W={color:0xfff6e4,width:9,join:'round' as const}
-  rim.roundRect(-9,-14,18,14,3).roundRect(-12,-33,24,22,8).circle(0,-46,15).circle(0,-52,14).stroke(W).fill(0xfff6e4)
-  if(gaya===1)rim.roundRect(-17,-58,34,34,14).stroke(W).fill(0xfff6e4)
-  if(task==='jarah')rim.roundRect(-19,-31,12,18,5).stroke(W)
-  if(task==='jaga')rim.roundRect(-4,-24,28,5,2).stroke(W)
-  g.roundRect(-9,-14,7,14,3).fill(0x2f3a2c).stroke(O).roundRect(2,-14,7,14,3).fill(0x2f3a2c).stroke(O)
-  if(task==='jarah')g.roundRect(-19,-31,12,18,5).fill(0x6b5434).stroke(O)
-  g.roundRect(-12,-33,24,22,8).fill(baju).stroke(O)
-  if(gaya===1)g.roundRect(-17,-58,34,34,14).fill(rambut).stroke(O)
-  g.circle(0,-46,15).fill(0xe8b48c).stroke(O)
-  g.moveTo(-15,-48).bezierCurveTo(-18,-68,18,-68,15,-48).bezierCurveTo(8,-54,-4,-53,-15,-48).fill(rambut).stroke(O)
-  if(gaya===2)g.circle(0,-65,7).fill(rambut).stroke(O)
-  if(gaya===3)g.roundRect(-8,-38,16,6,3).fill(rambut)
-  if(task==='istirahat')g.moveTo(-9,-45).lineTo(-3,-45).moveTo(3,-45).lineTo(9,-45).stroke(O)
-  else g.circle(-5,-45,2.4).circle(5,-45,2.4).fill(0x1c100a)
-  if(hp<50)g.moveTo(-4,-35).quadraticCurveTo(0,-39,4,-35).stroke(O).rect(5,-57,9,4).fill(0xf4efe4)
-  else g.moveTo(-4,-38).quadraticCurveTo(0,-34,4,-38).stroke(O)
-  if(task==='jaga')g.roundRect(-4,-24,28,5,2).fill(0x333a40).stroke(O).rect(2,-20,5,8).fill(0x333a40)
-  const icon=task==='istirahat'?label('z z',16,-64,13):null
-  const body=new Container();body.label='bob';body.addChild(rim,g);if(icon)body.addChild(icon)
-  c.addChild(shadow,body,label(crewName(id),0,13,13));return c
+/** Karakter kertas (sama dengan adegan 3D), titik nol di kaki */
+const frames=new Map<string,Texture>()
+function frame(id:string,f:Face){const k=faceKey(id,f);let t=frames.get(k);if(!t)frames.set(k,t=Texture.from(person(id,f)));return t}
+interface Actor{id:string;hp:number;task:string;danger:boolean;seed:number}
+const actorFace=(a:Actor,t:number)=>face({hp:a.hp,danger:a.danger,happy:false,scene:a.task==='istirahat'?'tidur':'jalan',t:t+a.seed})
+export function chibi(id:string,task:string,hp=100,danger=false){
+  const c=new Container(),body=new Container(),a:Actor={id,task,hp,danger,seed:[...id].reduce((n,x)=>n+x.charCodeAt(0),0)%34/10}
+  const sprite=new Sprite(frame(id,actorFace(a,0)));sprite.anchor.set(.5,.97);sprite.scale.set(.32);sprite.label='face';(sprite as any).actor=a
+  body.label='bob';body.addChild(sprite)
+  if(task==='jaga')body.addChild(new Graphics().roundRect(-4,-24,28,6,2).fill(0x333a40).stroke({color:0x3a241a,width:2}))
+  if(task==='istirahat')body.addChild(label('z z',18,-62,13))
+  c.addChild(new Graphics().ellipse(2,1,19,6).fill({color:0x2a140a,alpha:.35}),body,label(crewName(id),0,13,13));return c
 }
 function zombie(x:number,y:number,k:number){
   const g=new Graphics(),O={color:0x10160f,width:2}
@@ -69,7 +55,7 @@ export function showNight(slot:HTMLElement,run:Run){
     g.roundRect(30,112,34,26,4).roundRect(76,112,34,26,4).fill(0xffd27a).roundRect(122,112,30,60,4).fill(0x5d4630)
     g.circle(52,186,15).circle(132,186,15).fill(0x111114)
     root.addChild(g)
-    run.crew.filter(c=>c.task==='jaga').forEach((c,i)=>{const s=chibi(c.id,'jaga',c.hp);s.position.set(186+i*26,206+i*6);s.scale.set(.85);root.addChild(s)})
+    run.crew.filter(c=>c.task==='jaga').forEach((c,i)=>{const s=chibi(c.id,'jaga',c.hp,true);s.position.set(186+i*26,206+i*6);s.scale.set(.85);root.addChild(s)})
     const n=Math.min(9,2+run.day)
     for(let i=0;i<n;i++)root.addChild(zombie(262+(i%3)*34+(i%2)*8,178+Math.floor(i/3)*26,.8+Math.floor(i/3)*.12))
   })

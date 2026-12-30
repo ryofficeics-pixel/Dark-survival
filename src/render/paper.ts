@@ -1,3 +1,4 @@
+import type {Face} from './mood'
 /** Potongan kertas 2D (kanvas) untuk karakter dan tekstur */
 export function canvas(w:number,h:number,draw:(g:CanvasRenderingContext2D)=>void){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d')!);return c
@@ -16,7 +17,7 @@ const dot=(g:CanvasRenderingContext2D,f:string,x:number,y:number,rx:number,ry=rx
 const LOOK:Record<string,[string,string,number]>={ // baju, rambut, gaya
   raka:['#e8702a','#2a1a14',0],maya:['#3f8a72','#3a2016',1],sari:['#e6eef6','#4a2a1a',1],dewi:['#d0527a','#1c100c',2],
   agus:['#4a7ac0','#2a1a14',0],tono:['#86983a','#c4beb4',3],lina:['#9a58c4','#22140e',1],bimo:['#d8b22c','#1c120e',0]}
-export function person(id:string){
+function draw(id:string,f:Face){
   const [shirt,hair,style]=LOOK[id]??LOOK.raka
   return sticker(canvas(160,220,g=>{g.lineJoin='round'
     box(g,'#3d4a39',56,168,20,38,8);box(g,'#3d4a39',84,168,20,38,8);box(g,'#5a3a28',50,198,30,16,8);box(g,'#5a3a28',80,198,30,16,8)
@@ -26,10 +27,28 @@ export function person(id:string){
     dot(g,'#f2c49a',80,76,44,42)
     shape(g,hair,()=>{g.moveTo(36,72);g.bezierCurveTo(30,16,130,16,124,72);g.bezierCurveTo(108,46,70,54,36,72)})
     if(style===2)dot(g,hair,80,24,18)
-    for(const x of [66,98]){dot(g,'#fff',x,80,9,12);g.fillStyle=INK;g.beginPath();g.ellipse(x+2,82,4.5,7,0,0,7);g.fill()}
+    const line=()=>{g.lineWidth=4;g.strokeStyle=INK;g.stroke()}
+    for(const x of [66,98]){
+      if(f.blink||f.mood==='tidur'){g.beginPath();g.moveTo(x-8,80);g.quadraticCurveTo(x,87,x+8,80);line()}
+      else if(f.mood==='senang'){g.beginPath();g.moveTo(x-8,84);g.quadraticCurveTo(x,70,x+8,84);line()}
+      else{const big=f.mood==='takut';dot(g,'#fff',x,80,big?12:9,big?15:12);g.fillStyle=INK;g.beginPath();g.ellipse(x+(big?0:2),82,big?3:4.5,big?4:7,0,0,7);g.fill()}
+    }
+    // alis
+    if(f.mood==='takut'||f.mood==='sakit'){g.beginPath();g.moveTo(54,66);g.lineTo(76,58);line();g.beginPath();g.moveTo(110,66);g.lineTo(88,58);line()}
     g.fillStyle='#e8907a';for(const x of [52,112]){g.beginPath();g.ellipse(x,96,7,4,0,0,7);g.fill()}
     if(style===3)box(g,hair,62,98,38,10,5)
-    g.lineWidth=4;g.strokeStyle=INK;g.beginPath();g.arc(82,98,9,.15*Math.PI,.85*Math.PI);g.stroke()}))
+    if(f.mood==='takut')dot(g,'#5a1c1c',82,104,f.open?9:6,f.open?11:7)
+    else if(f.mood==='senang'){g.beginPath();g.moveTo(68,98);g.quadraticCurveTo(82,f.open?124:114,96,98);g.closePath();g.fillStyle='#7a2a24';g.fill();line()}
+    else if(f.mood==='sakit'){g.beginPath();g.moveTo(72,108);g.quadraticCurveTo(82,97,92,108);line();g.fillStyle='#fff6e4';g.fillRect(96,48,26,11);g.strokeRect(96,48,26,11);dot(g,'#8fd0f0',44,92,5,8)}
+    else if(f.mood==='tidur')dot(g,'#5a1c1c',82,103,4,5)
+    else{g.beginPath();g.arc(82,98,9,.15*Math.PI,.85*Math.PI);line()}
+  }))
+}
+const cache=new Map<string,HTMLCanvasElement>()
+export const calm:Face={mood:'biasa',blink:false,open:false}
+export const faceKey=(id:string,f:Face)=>`${id}-${f.mood}-${+f.blink}${+f.open}`
+export function person(id:string,f:Face=calm){
+  const k=faceKey(id,f);let c=cache.get(k);if(!c)cache.set(k,c=draw(id,f));return c
 }
 export function zombiePaper(){
   return sticker(canvas(160,220,g=>{g.lineJoin='round'

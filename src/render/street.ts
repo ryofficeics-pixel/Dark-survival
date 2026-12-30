@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import type {Run} from '../core/types'
 import {makeRoom} from '../core/scavenge'
-import {bricks,canvas,cobble,crateFace,person,textCard,zombiePaper} from './paper'
+import {bricks,canvas,cobble,crateFace,faceKey,person,textCard,zombiePaper} from './paper'
+import {face,type Face} from './mood'
 
 export interface StreetEvents { crate:(i:number)=>void; caught:()=>void; gate:()=>void }
 const ICON={makanan:'🍚',bbm:'⛽',obat:'💊',amunisi:'🔫',rongsokan:'🔩'} as const
@@ -28,7 +29,8 @@ export class Street{
   private zombies:{o:THREE.Group;speed:number;home:number;t:number}[]=[]
   private crates:THREE.Object3D[]=[];private pops:{o:THREE.Mesh;t:number}[]=[]
   private stick={x:0,y:0,id:-1,ox:0,oy:0};private keys=new Set<string>()
-  private last=0;private grace=1.2;private done=false
+  private last=0;private grace=1.2;private done=false;private happy=0
+  private crew:{g:THREE.Group;id:string;hp:number;key:string;seed:number}[]=[];private faces=new Map<string,THREE.Texture>()
   readonly el=this.renderer.domElement
 
   constructor(){
@@ -48,6 +50,7 @@ export class Street{
     this.ev=ev;const s=run.scav!,key=[run.seed,run.day,s.depth,s.loc].join()
     this.opened=new Set(s.opened??[])
     if(key!==this.key){this.key=key;this.build(run,bg)}
+    else if(this.crates.some((c,i)=>c.visible&&this.opened.has(i)))this.happy=1.4
     this.crates.forEach((c,i)=>c.visible=!this.opened.has(i))
   }
   private actor(c:HTMLCanvasElement,h:number){
@@ -57,7 +60,7 @@ export class Street{
   private build(run:Run,bg:string){
     const s=run.scav!,room=makeRoom(run),sc=this.scene
     sc.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh){m.geometry.dispose();for(const x of [m.material].flat()){(x as THREE.MeshBasicMaterial).map?.dispose();x.dispose()}}})
-    sc.clear();this.party=[];this.zombies=[];this.crates=[];this.pops=[];this.trail=[];this.grace=1.2;this.done=false
+    sc.clear();this.faces.clear();this.happy=0;this.party=[];this.zombies=[];this.crates=[];this.pops=[];this.trail=[];this.grace=1.2;this.done=false
     Object.assign(this.stick,{id:-1,x:0,y:0});this.keys.clear()
     sc.background=new THREE.Color(s.loc==='halim'?'#f2b878':'#86cdea')
     sc.add(new THREE.HemisphereLight('#fff4e0','#7a5a6a',2.1))
@@ -88,6 +91,13 @@ export class Street{
     const lead=run.crew.find(c=>c.task==='jarah')??run.crew[0]
     this.hero=this.actor(person(lead.id),1.55)
     this.party=run.crew.filter(c=>c!==lead).map((c,i)=>{const o=this.actor(person(c.id),1.35);o.position.set(i%2?.8:-.8,0,1+i*.3);return o})
+    this.crew=[lead,...run.crew.filter(c=>c!==lead)].map((c,i)=>({g:i?this.party[i-1]:this.hero,id:c.id,hp:c.hp,key:'',seed:i*1.3}))
+  }
+  /** ganti gambar wajah di kartu */
+  private express(a:Street['crew'][number],f:Face){
+    const k=faceKey(a.id,f);if(k===a.key)return;a.key=k
+    let t=this.faces.get(k);if(!t)this.faces.set(k,t=tex(person(a.id,f)))
+    const m=a.g.children[1] as THREE.Mesh;(m.material as THREE.MeshBasicMaterial).map=t
   }
   private tick(ms:number){
     const dt=Math.min(.05,(ms-this.last)/1000);this.last=ms
@@ -101,7 +111,9 @@ export class Street{
     this.trail.unshift(h.clone());this.trail.length=Math.min(this.trail.length,80)
     this.party.forEach((p,i)=>{const to=this.trail[Math.min(this.trail.length-1,(i+1)*18)];const d=to.x-p.position.x
       if(p.position.distanceTo(to)>.7){p.position.lerp(to,Math.min(1,dt*5));this.walk(p,true,t+i,d)}else this.walk(p,false,t+i,d)})
-    this.grace-=dt
+    this.grace-=dt;this.happy-=dt
+    const danger=this.zombies.some(z=>z.o.position.distanceTo(h)<2.8)
+    for(const a of this.crew)this.express(a,face({hp:a.hp,danger,happy:this.happy>0,scene:'jalan',t:t+a.seed}))
     for(const zb of this.zombies){const p=zb.o.position,d=p.distanceTo(h);zb.t+=dt
       let vx=Math.sin(zb.t*.8),vz=(zb.home-p.z)*.5
       if(d<2.6&&this.grace<=0){vx=(h.x-p.x)/(d||1);vz=(h.z-p.z)/(d||1)}
