@@ -2,12 +2,13 @@ import type {Cell,ModId,Run,SaveData,Task} from '../core/types'
 import {EVENTS,LOCATIONS,MODULES,SURVIVORS,UNLOCKS} from '../core/content'
 import {newRun} from '../core/run'
 import {pickRoute} from '../core/route'
-import {dangerAt,deeper,goHome} from '../core/scavenge'
+import {caught,dangerAt,goHome,makeRoom,nextRoom,openCrate} from '../core/scavenge'
+import {lootLabel,Street} from '../render/street'
 import {move,place,recruit,setTask} from '../core/base'
 import {endDay,resolveNight,runPoints} from '../core/night'
 import {applyRunEnd,nextUnlock} from '../core/meta'
 import {exportSave,importSave,load,save} from '../save/store'
-import {crewName,showMap,showNight,showRv,showStreet} from '../render/scene'
+import {crewName,showMap,showNight,showRv} from '../render/scene'
 import {muted,sfx,toggleMute} from './sfx'
 
 const EMBED=!!(window as any).__BG
@@ -25,12 +26,13 @@ const btn=(text:string,fn:()=>void,cls='',disabled=false)=>h('button',{class:cls
 export async function start(root:HTMLElement){
   let data:SaveData=await load()
   let view:'menu'|'game'='menu',pick:ModId|null=null,sel:Cell|null=null,log:string[]=[],warn=false,lockUntil=0,armed=false,note=''
+  let street:Street|null=null
 
   async function persist(){const ok=await save(data);if(ok===warn){warn=!ok;render()}}
-  function act(fn:(r:Run)=>Run,sound:Parameters<typeof sfx>[0]='tap'){
-    const run=data.run;if(!run||performance.now()<lockUntil)return
+  function act(fn:(r:Run)=>Run,sound:Parameters<typeof sfx>[0]='tap',live=false){
+    const run=data.run;if(!run||(!live&&performance.now()<lockUntil))return
     const next=fn(run);if(next===run)return
-    lockUntil=performance.now()+250 // cegah ketuk ganda
+    if(!live)lockUntil=performance.now()+250 // cegah ketuk ganda
     if(next.phase==='selesai'&&run.phase!=='selesai')data.meta=applyRunEnd(data.meta,next)
     data={...data,run:next};sfx(next.crew.some(c=>(run.crew.find(o=>o.id===c.id)?.hp??c.hp)>c.hp)?'hurt':sound);render();persist()
   }
@@ -80,12 +82,17 @@ export async function start(root:HTMLElement){
     }
     if(r.phase==='jarah'){
       const s=r.scav!,ev=EVENTS.find(e=>e.id===s.eventId)!,risk=Math.round(dangerAt(s.risiko,s.depth)*100)
-      const walk=h('div',{class:'walk'});showStreet(walk,r)
-      return [head,bag(r.res),h('div',{class:'street'},h('img',{class:'bg',src:bgUrl(s.loc),alt:LOCATIONS[s.loc].nama}),walk),h('section',{},
+      street??=new Street()
+      const room=makeRoom(r);street.setLoot(room.crates.map(c=>lootLabel(c.loot)))
+      street.show(r,bgUrl(s.loc+'-back'),{
+        crate:i=>act(v=>openCrate(v,i),'loot',true),
+        caught:()=>{log=['Tertangkap zombie! Kantong hilang.'];act(caught,'hurt',true)},
+        gate:()=>act(nextRoom,'loot',true)})
+      return [head,bag(r.res),h('div',{class:'street'},street.el,h('div',{class:'hint'},'Geser untuk jalan · ambil peti · hindari zombie')),h('section',{},
         h('h2',{},`${LOCATIONS[s.loc].nama} · ruangan ${s.depth+1}`),h('p',{class:'card','data-testid':'card'},ev.teks),
-        h('p',{},'Kantong:'),h('div',{'data-testid':'bag'},bag(s.bag)),
-        h('p',{class:risk>=45?'danger':''},`Bahaya jika lanjut: ${risk}%. Gagal = kantong hilang.`),
-        btn(`Lanjut (bahaya ${risk}%)`,()=>act(deeper,'loot'),'primary'),btn('Pulang',()=>act(goHome)))]
+        h('p',{},'Kantong (hilang jika tertangkap):'),h('div',{'data-testid':'bag'},bag(s.bag)),
+        h('p',{class:risk>=45?'danger':''},`Bahaya: ${risk}% · zombie: ${room.zombies.length}`),
+        btn('Pulang ke RV',()=>act(goHome),'primary'))]
     }
     if(r.phase==='base'){
       const slot=h('div',{class:'stage'})
@@ -98,7 +105,7 @@ export async function start(root:HTMLElement){
       const paint=data.meta.unlocked.includes('cat-hijau')?0x4f6b4a:data.meta.unlocked.includes('cat-merah')?0x7d4038:0x8a6a4a
       showRv(slot,r,sel,paint,tap)
       const offer=SURVIVORS.find(s=>s.id===r.offer)
-      return [head,bag(r.res),slot,h('section',{},
+      return [head,bag(r.res),logBox,slot,h('section',{},
         offer&&h('div',{class:'card'},h('b',{},`${offer.nama} (${offer.sifat})`),h('p',{},offer.cerita),btn('Ajak naik',()=>act(v=>recruit(v,offer.id),'loot'),'primary',r.crew.length>=4)),
         h('h2',{},'Modul: pilih, lalu ketuk petak'),
         h('div',{class:'mods'},...r.mods.map(m=>btn(`${MODULES[m].ikon} ${MODULES[m].nama} 🔩${MODULES[m].biaya}`,()=>{pick=m;sel=null;render()},pick===m?'on':'',r.res.rongsokan<MODULES[m].biaya))),

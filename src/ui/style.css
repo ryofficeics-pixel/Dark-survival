@@ -32,4 +32,4 @@ button.primary{background:#f08a3a;border-color:#3a241a;color:#2a140a}button.on{b
 .danger{color:#b8321a}.log{box-shadow:3px 4px 0 #0005}.warn{color:#ffd2c4}
 .bg,.stage canvas{border-block:6px solid #fff6e4;box-shadow:0 8px 0 #0004}
 .bar button{color:#3a241a}
-.street{position:relative}.street .walk{position:absolute;inset:6px 0;pointer-events:none}.walk canvas{width:100%!important;height:auto!important;border:0!important;box-shadow:none!important}
+.street{position:relative;border-block:6px solid #fff6e4}.hint{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}

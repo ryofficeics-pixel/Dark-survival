@@ -26,10 +26,13 @@ const side=(flip,wall,brick,roof)=>`<g ${flip?'transform="translate(390 0) scale
   P('-12,22 62,74 62,88 -12,42',roof,ink)+P('6,120 34,134 34,176 6,170','#bfe8f2',ink)+P('2,171 38,178 38,186 2,180','#fff3da',ink)+P('10,208 36,198 36,252 10,278','#8a4a2a',ink)+`</g>`
 const lantern=(x,y)=>D(`M${x} ${y-22}V${y-11}`,'none',ink)+E(x,y,11,12,'#ff8a3a',ink)+E(x,y,5,12,'#ffc65a')+R(x-6,y-14,12,4,'#a8361f',ink)+R(x-6,y+10,12,4,'#a8361f',ink)+R(x-1.5,y+14,3,9,'#e8361f')
 const frame=(a,b,c,lit)=>card(306,.45,side(false,a,b,c)+side(true,a,b,c)+(lit?lantern(66,108)+lantern(324,108):''))
-const save=(n,sky,body)=>writeFileSync(`public/bg/${n}.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice">
+const save=(n,sky,body)=>{const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice">
 <style>.pop{animation:pop .55s cubic-bezier(.3,1.5,.5,1) backwards}@keyframes pop{from{transform:scaleY(0)}}@media (prefers-reduced-motion:reduce){.pop{animation:none}}</style>
 <defs><filter id="paper" x="-20%" y="-20%" width="140%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/><feFlood flood-color="#fff6e4"/><feComposite in2="d" operator="in" result="rim"/><feDropShadow in="d" dx="3" dy="5" stdDeviation="2.5" flood-color="#2a140a" flood-opacity=".45" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-${R(0,0,390,300,sky)}${cloud(44,42)}${cloud(280,30)}${body}</svg>`)
+${R(0,0,390,300,sky)}${cloud(44,42)}${cloud(280,30)}${body}</svg>`
+  writeFileSync(`public/bg/${n}.svg`,svg)
+  // latar statis untuk tekstur 3D
+  writeFileSync(`public/bg/${n}-back.svg`,svg.replace(/<style>[\s\S]*?<\/style>/,'').replace('<svg ','<svg width="780" height="600" '))}
 const hills=card(214,0,D('M-20 214 Q40 110 110 214Z','#7fbf8f',ink)+D('M270 214 Q340 100 420 214Z','#6aae86',ink)+D('M80 214 Q190 140 300 214Z','#8fcb8a',ink))
 
 save('monas','#7cc8ea',hills+

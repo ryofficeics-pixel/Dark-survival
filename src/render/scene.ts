@@ -75,18 +75,6 @@ export function showNight(slot:HTMLElement,run:Run){
   })
 }
 
-/** Kru berjalan di atas diorama lokasi (kanvas transparan) */
-export function showStreet(slot:HTMLElement,run:Run){
-  return mount(slot,390,300,root=>{
-    // pijakan kertas agar kru tidak berdiri di air
-    const E={color:0x3a241a,width:2},g=new Graphics(),ground=[92,246,298,246,322,284,68,284]
-    g.poly(ground).stroke({color:0xfff6e4,width:8,join:'round'}).poly(ground).fill(0xc98a45).stroke(E)
-    for(let x=1;x<6;x++)g.moveTo(92+x*34,246).lineTo(68+x*42,284).stroke(E)
-    g.poly([68,284,322,284,322,293,68,293]).fill(0x8a5a30).stroke(E);root.addChild(g)
-    run.crew.forEach((c,i)=>{const s=chibi(c.id,c.task,c.hp);s.position.set(172+(i%2?1:-1)*Math.ceil(i/2)*52,266+(i%2)*6);s.scale.set(1.1);root.addChild(s)})
-  })
-}
-
 /** Interior RV isometrik 3×6 */
 export function showRv(slot:HTMLElement,run:Run,selected:{x:number;y:number}|null,paint:number,onCell:(x:number,y:number)=>void){
   const W=34,H=19,ox=242,oy=60

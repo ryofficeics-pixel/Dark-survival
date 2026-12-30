@@ -2,7 +2,7 @@ import {describe,test,expect} from 'vitest'
 import {newRun,emptyMeta} from '../src/core/run'
 import {LOCATIONS,MODULES,SURVIVORS,EVENTS} from '../src/core/content'
 import {pickRoute} from '../src/core/route'
-import {deeper,goHome,dangerAt} from '../src/core/scavenge'
+import {goHome,dangerAt} from '../src/core/scavenge'
 import {place,move,setTask,recruit} from '../src/core/base'
 import {endDay,resolveNight,runPoints} from '../src/core/night'
 import type {Run} from '../src/core/types'
@@ -29,15 +29,6 @@ describe('jarah',()=>{
   test('bahaya naik, maks 0.9',()=>{expect(dangerAt(.2,1)).toBeCloseTo(.32);expect(dangerAt(.5,10)).toBe(.9)})
   test('pulang memindah kantong, dua kali tak dobel',()=>{const r=inScav();r.scav!.bag.makanan=3
     const h=goHome(r);expect(h.res.makanan).toBe(9);expect(h.phase).toBe('base');expect(goHome(h)).toBe(h)})
-  test('lanjut: hasil sama setelah serialisasi',()=>{const r=inScav(5);expect(deeper(JSON.parse(JSON.stringify(r)))).toEqual(deeper(r))})
-  test('gagal: kantong hilang, kru luka',()=>{let found=false
-    for(let s=1;s<200&&!found;s++){const r=inScav(s);r.scav!.risiko=.9;r.scav!.bag.obat=4;const n=deeper(r)
-      if(n.phase==='base'){found=true;expect(n.scav).toBeNull();expect(n.res.obat).toBe(2);expect(n.crew.some(c=>c.hp===65)).toBe(true)}}
-    expect(found).toBe(true)})
-  test('kru terakhir mati = kalah',()=>{let found=false
-    for(let s=1;s<200&&!found;s++){const r=inScav(s);r.scav!.risiko=.9;r.crew=[{...r.crew[0],hp:10}];const n=deeper(r)
-      if(n.crew.length===0){found=true;expect([n.phase,n.result]).toEqual(['selesai','kalah'])}}
-    expect(found).toBe(true)})
 })
 describe('base',()=>{
   test('tolak di luar grid / terisi / kurang rongsokan / terkunci',()=>{const r=at('base')

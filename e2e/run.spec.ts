@@ -36,3 +36,25 @@ test('mulai baru saat ada perjalanan: konfirmasi di halaman',async({page})=>{
   await page.getByRole('button',{name:'Ketuk lagi: hapus perjalanan lama'}).click()
   await expect(page.getByText('Pilih rute')).toBeVisible()
 })
+test('berjalan ke depan: ambil peti / tertangkap / ruang berikut',async({page})=>{
+  await open(page);await page.locator('button.route').first().click();await wait(page)
+  await expect(page.getByTestId('street')).toBeVisible()
+  const before=await page.locator('#app').innerText()
+  for(const [key,ms] of [['ArrowUp',900],['ArrowLeft',500],['ArrowRight',1000],['ArrowUp',1200],['ArrowLeft',1000],['ArrowUp',1500]] as const){
+    await page.keyboard.down(key);await page.waitForTimeout(ms);await page.keyboard.up(key)}
+  expect(await page.locator('#app').innerText()).not.toBe(before);expect(errors).toEqual([])
+})
+test('menyentuh peti mengisi kantong',async({page})=>{
+  await page.addInitScript(()=>{Math.random=()=>0.42}) // ruangan tetap
+  await open(page);await page.locator('button.route').first().click();await wait(page)
+  const bag=page.getByTestId('bag'),empty=await bag.innerText()
+  // peti pertama di z=-3, sisi kiri (x antara -2.2 dan -0.6): maju sambil menyapu ke kiri
+  await page.keyboard.down('ArrowUp');await page.waitForTimeout(650);await page.keyboard.up('ArrowUp')
+  await page.keyboard.down('ArrowLeft')
+  for(let i=0;i<20&&await bag.innerText()===empty;i++)await page.waitForTimeout(60)
+  await page.keyboard.up('ArrowLeft')
+  for(const k of ['ArrowUp','ArrowDown','ArrowRight','ArrowLeft']){
+    if(await bag.innerText()!==empty)break
+    await page.keyboard.down(k);for(let i=0;i<8&&await bag.innerText()===empty;i++)await page.waitForTimeout(60);await page.keyboard.up(k)}
+  await expect(bag).not.toHaveText(empty,{useInnerText:true,timeout:500})
+})

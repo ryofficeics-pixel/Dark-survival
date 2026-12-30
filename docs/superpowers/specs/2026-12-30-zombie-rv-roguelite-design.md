@@ -54,3 +54,7 @@ Menang: bertahan hari 7. Kalah: semua kru mati atau RV hancur. BBM habis = terje
 
 ## Keputusan builder
 Angka balancing, teks event, gaya visual, SFX sederhana (bisa mute).
+
+## Revisi (disetujui)
+- Visual: diorama buku pop-up, karakter kertas 2D orisinal.
+- Jarah: berjalan bebas di adegan 3D (three.js), 3 peti per ruang, zombie mengejar; gerbang = ruang berikutnya. Menggantikan kartu "Lanjut".
