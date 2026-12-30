@@ -7,7 +7,7 @@ import {move,place,recruit,setTask} from '../core/base'
 import {endDay,resolveNight,runPoints} from '../core/night'
 import {applyRunEnd,nextUnlock} from '../core/meta'
 import {exportSave,importSave,load,save} from '../save/store'
-import {crewName,showMap,showRv} from '../render/scene'
+import {crewName,showMap,showNight,showRv} from '../render/scene'
 import {muted,sfx,toggleMute} from './sfx'
 
 const ICON={makanan:'🍚',bbm:'⛽',obat:'💊',amunisi:'🔫',rongsokan:'🔩'} as const
@@ -99,7 +99,8 @@ export async function start(root:HTMLElement){
         h('div',{class:'mods'},...r.mods.map(m=>btn(`${MODULES[m].ikon} ${MODULES[m].nama} 🔩${MODULES[m].biaya}`,()=>{pick=m;sel=null;render()},pick===m?'on':'',r.res.rongsokan<MODULES[m].biaya))),
         pick&&h('p',{},MODULES[pick].efek),crew,btn('Tidur: hadapi malam',()=>{pick=sel=null;act(endDay,'night')},'primary'))]
     }
-    if(r.phase==='malam')return [head,bag(r.res),h('img',{class:'bg night',src:'./bg/monas.svg',alt:'Malam'}),h('section',{},
+    const dark=r.phase==='malam'?h('div',{class:'stage'}):null;if(dark)showNight(dark,r)
+    if(r.phase==='malam')return [head,bag(r.res),dark,h('section',{},
       h('h2',{},'Malam tiba'),h('p',{},'Gerombolan mendekat.'),btn('Bertahan',()=>act(v=>{const n=resolveNight(v);log=n.log;return n.run},'night'),'primary'))]
     return [h('header',{class:'hero'},h('h1',{},r.result==='menang'?'Selamat sampai Ancol!':'Perjalanan berakhir')),h('section',{},
       logBox,h('p',{'data-testid':'summary'},`Bertahan ${r.day} hari · +${runPoints(r)} poin · total ${data.meta.points}`),h('p',{class:'card'},goal()),
