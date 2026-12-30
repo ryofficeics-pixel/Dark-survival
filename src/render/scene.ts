@@ -1,3 +1,4 @@
+import 'pixi.js/unsafe-eval'
 import {Application,Container,Graphics,Text} from 'pixi.js'
 import type {Run} from '../core/types'
 import {LOCATIONS,MODULES,SURVIVORS,STARTERS} from '../core/content'

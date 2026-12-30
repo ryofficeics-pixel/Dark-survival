@@ -10,6 +10,8 @@ import {exportSave,importSave,load,save} from '../save/store'
 import {crewName,showMap,showNight,showRv} from '../render/scene'
 import {muted,sfx,toggleMute} from './sfx'
 
+const EMBED=!!(window as any).__BG
+const bgUrl=(loc:string)=>(window as any).__BG?.[loc]??`./bg/${loc}.svg`
 const ICON={makanan:'🍚',bbm:'⛽',obat:'💊',amunisi:'🔫',rongsokan:'🔩'} as const
 const UNLOCK_NAME:Record<string,string>={medis:'Meja Medis',kebun:'Kebun',panel:'Panel Surya','cat-merah':'Cat RV Merah','cat-hijau':'Cat RV Hijau'}
 type Kids=(Node|string|false|null|undefined)[]
@@ -22,7 +24,7 @@ const btn=(text:string,fn:()=>void,cls='',disabled=false)=>h('button',{class:cls
 
 export async function start(root:HTMLElement){
   let data:SaveData=await load()
-  let view:'menu'|'game'='menu',pick:ModId|null=null,sel:Cell|null=null,log:string[]=[],warn=false,lockUntil=0
+  let view:'menu'|'game'='menu',pick:ModId|null=null,sel:Cell|null=null,log:string[]=[],warn=false,lockUntil=0,armed=false,note=''
 
   async function persist(){const ok=await save(data);if(ok===warn){warn=!ok;render()}}
   function act(fn:(r:Run)=>Run,sound:Parameters<typeof sfx>[0]='tap'){
@@ -33,7 +35,8 @@ export async function start(root:HTMLElement){
     data={...data,run:next};sfx(next.crew.some(c=>(run.crew.find(o=>o.id===c.id)?.hp??c.hp)>c.hp)?'hurt':sound);render();persist()
   }
   function begin(){
-    if(data.run&&data.run.phase!=='selesai'&&!confirm('Mulai baru? Perjalanan sekarang akan hilang.'))return
+    if(data.run&&data.run.phase!=='selesai'&&!armed){armed=true;render();return}
+    armed=false;note=''
     data={...data,run:newRun(Math.floor(Math.random()*2**31),data.meta)};view='game';log=[];pick=sel=null;render();persist()
   }
   function backup(){
@@ -42,7 +45,8 @@ export async function start(root:HTMLElement){
   }
   async function restore(e:Event){
     const f=(e.target as HTMLInputElement).files?.[0];if(!f)return
-    try{data=importSave(await f.text());await persist();alert('Cadangan dipulihkan.');render()}catch{alert('File cadangan tidak valid. Save lama tetap aman.')}
+    try{data=importSave(await f.text());await persist();note='Cadangan dipulihkan.'}catch{note='File cadangan tidak valid. Save lama tetap aman.'}
+    render()
   }
 
   const bag=(b:Run['res'])=>h('div',{class:'res'},...Object.entries(ICON).map(([k,i])=>h('span',{'data-res':k,title:k},`${i} ${b[k as keyof Run['res']]}`)))
@@ -53,16 +57,16 @@ export async function start(root:HTMLElement){
     return [h('header',{class:'hero'},h('h1',{},'Rumah Jalan'),h('p',{},'7 hari menuju pelabuhan evakuasi Ancol.')),
       h('section',{},
         r&&btn(r.phase==='selesai'?'Lihat hasil':`Lanjut — Hari ${r.day}`,()=>{view='game';render()},'primary'),
-        btn('Perjalanan baru',begin,r?'':'primary'),
+        btn(armed?'Ketuk lagi: hapus perjalanan lama':'Perjalanan baru',begin,r?'':'primary'),
         h('h2',{},`Unlock · ${data.meta.points} poin`),
         h('ul',{},...UNLOCKS.map(u=>h('li',{},`${data.meta.unlocked.includes(u.id)?'✅':'🔒'} ${UNLOCK_NAME[u.id]} (${u.cost})`))),
         h('h2',{},'Cadangan save'),
-        btn('Ekspor',backup),h('label',{class:'file'},'Impor',h('input',{type:'file',accept:'.json',onchange:restore})),
+        !EMBED&&btn('Ekspor',backup),btn('Salin cadangan',()=>{navigator.clipboard.writeText(exportSave(data)).then(()=>note='Cadangan disalin.',()=>note='Gagal menyalin.').then(render)}),note&&h('p',{},note),h('label',{class:'file'},'Impor',h('input',{type:'file',accept:'.json',onchange:restore})),
         btn(muted?'🔇 Suara mati':'🔊 Suara hidup',()=>{toggleMute();render()}))]
   }
 
   function game(r:Run):Kids{
-    const head=h('header',{class:'bar'},btn('☰',()=>{view='menu';render()},'icon'),h('b',{},`Hari ${r.day}/7`),h('span',{'data-testid':'rv'},`🚐 ${Math.max(0,r.rvHp)}`))
+    const head=h('header',{class:'bar'},btn('☰',()=>{view='menu';armed=false;render()},'icon'),h('b',{},`Hari ${r.day}/7`),h('span',{'data-testid':'rv'},`🚐 ${Math.max(0,r.rvHp)}`))
     const logBox=log.length>0&&h('div',{class:'log'},...log.map(t=>h('p',{},t)))
     const crew=h('div',{class:'crew'},...r.crew.map(c=>h('div',{},
       h('span',{},`${crewName(c.id)} · ❤️${c.hp}${c.lapar?' 🍽️lapar':''} · ${c.sifat}`),
@@ -76,7 +80,7 @@ export async function start(root:HTMLElement){
     }
     if(r.phase==='jarah'){
       const s=r.scav!,ev=EVENTS.find(e=>e.id===s.eventId)!,risk=Math.round(dangerAt(s.risiko,s.depth)*100)
-      return [head,bag(r.res),h('img',{class:'bg',src:`./bg/${s.loc}.svg`,alt:LOCATIONS[s.loc].nama}),h('section',{},
+      return [head,bag(r.res),h('img',{class:'bg',src:bgUrl(s.loc),alt:LOCATIONS[s.loc].nama}),h('section',{},
         h('h2',{},`${LOCATIONS[s.loc].nama} · ruangan ${s.depth+1}`),h('p',{class:'card','data-testid':'card'},ev.teks),
         h('p',{},'Kantong:'),h('div',{'data-testid':'bag'},bag(s.bag)),
         h('p',{class:risk>=45?'danger':''},`Bahaya jika lanjut: ${risk}%. Gagal = kantong hilang.`),

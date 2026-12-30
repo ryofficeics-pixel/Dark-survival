@@ -30,3 +30,9 @@ test('kanvas tetap tampil setelah render ulang',async({page})=>{
   await expect(page.getByTestId('scene')).toBeVisible()
   await page.getByRole('button',{name:/Barikade/}).click();await expect(page.getByTestId('scene')).toBeVisible()
 })
+test('mulai baru saat ada perjalanan: konfirmasi di halaman',async({page})=>{
+  await open(page);await page.getByRole('button',{name:'☰'}).click()
+  await page.getByRole('button',{name:'Perjalanan baru'}).click()
+  await page.getByRole('button',{name:'Ketuk lagi: hapus perjalanan lama'}).click()
+  await expect(page.getByText('Pilih rute')).toBeVisible()
+})
