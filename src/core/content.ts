@@ -11,7 +11,7 @@ export const MODULES:Record<ModId,{nama:string;biaya:number;ikon:string;efek:str
   medis:{nama:'Meja Medis',biaya:5,ikon:'➕',efek:'1 obat: rawat yang terluka'},
   kebun:{nama:'Kebun',biaya:5,ikon:'🌱',efek:'+1 makanan/malam'},
   panel:{nama:'Panel Surya',biaya:6,ikon:'☀️',efek:'+1 BBM/malam'}}
-export const STARTERS=[{id:'raka',nama:'Raka',sifat:'pemulung'},{id:'maya',nama:'Maya',sifat:'penembak'}]
+export const STARTERS=[{id:'raka',nama:'Wongso',sifat:'pemulung'},{id:'maya',nama:'Maya',sifat:'penembak'}]
 export const SURVIVORS=[
   {id:'sari',nama:'Sari',sifat:'perawat',cerita:'Perawat yang meninggalkan IGD terakhir saat listrik padam.'},
   {id:'dewi',nama:'Dewi',sifat:'koki',cerita:'Pemilik warung kecil; masih menyimpan sendok sayur ibunya.'},
