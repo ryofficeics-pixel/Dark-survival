@@ -5,10 +5,10 @@ export function canvas(w:number,h:number,draw:(g:CanvasRenderingContext2D)=>void
 }
 const INK='#3a241a'
 /** tepi putih mengikuti siluet, lalu gambar asli */
-function sticker(src:HTMLCanvasElement){
+function sticker(src:HTMLCanvasElement,rim='#fff6e4',r=7){
   return canvas(src.width,src.height,g=>{
-    const white=canvas(src.width,src.height,w=>{w.drawImage(src,0,0);w.globalCompositeOperation='source-in';w.fillStyle='#fff6e4';w.fillRect(0,0,src.width,src.height)})
-    for(let a=0;a<16;a++)g.drawImage(white,Math.cos(a*Math.PI/8)*7,Math.sin(a*Math.PI/8)*7)
+    const white=canvas(src.width,src.height,w=>{w.drawImage(src,0,0);w.globalCompositeOperation='source-in';w.fillStyle=rim;w.fillRect(0,0,src.width,src.height)})
+    for(let a=0;a<16;a++)g.drawImage(white,Math.cos(a*Math.PI/8)*r,Math.sin(a*Math.PI/8)*r)
     g.drawImage(src,0,0)})
 }
 function shape(g:CanvasRenderingContext2D,fill:string,path:()=>void){g.beginPath();path();g.fillStyle=fill;g.fill();g.lineWidth=4;g.strokeStyle=INK;g.stroke()}
@@ -19,14 +19,23 @@ const LOOK:Record<string,[string,string,number]>={ // baju, rambut, gaya
   agus:['#4a7ac0','#2a1a14',0],tono:['#86983a','#c4beb4',3],lina:['#9a58c4','#22140e',1],bimo:['#d8b22c','#1c120e',0]}
 function draw(id:string,f:Face){
   const [shirt,hair,style]=LOOK[id]??LOOK.raka
-  return sticker(canvas(160,220,g=>{g.lineJoin='round'
-    box(g,'#3d4a39',56,168,20,38,8);box(g,'#3d4a39',84,168,20,38,8);box(g,'#5a3a28',50,198,30,16,8);box(g,'#5a3a28',80,198,30,16,8)
-    if(id==='raka')box(g,'#7a5c38',34,122,30,48,12)
-    box(g,shirt,50,112,60,66,22);box(g,'#f2c49a',36,120,18,46,9);box(g,'#f2c49a',106,120,18,46,9)
+  return sticker(canvas(160,260,g=>{g.lineJoin='round'
+    const skin='#e9b183',pants=style===1?'#3b4a6b':'#2b3150'
+    // kaki panjang + sepatu
+    box(g,pants,57,172,21,70,7);box(g,pants,82,172,21,70,7);box(g,'#7a4526',48,236,33,15,7);box(g,'#7a4526',79,236,33,15,7)
+    // lengan bergulung
+    for(const x of [33,111]){box(g,skin,x+2,134,12,44,6);box(g,shirt,x,104,16,36,7);box(g,'#f4f1e8',x-1,134,18,10,3)}
+    // badan, kerah, kancing, sabuk
+    shape(g,shirt,()=>{g.moveTo(52,104);g.lineTo(108,104);g.lineTo(104,170);g.lineTo(56,170);g.closePath()})
+    shape(g,'#f4f1e8',()=>{g.moveTo(64,101);g.lineTo(80,128);g.lineTo(96,101);g.closePath()})
+    g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.moveTo(80,128);g.lineTo(80,166);g.stroke();g.fillStyle='#ffd87a';for(const y of [136,150])g.fillRect(83,y,4,4)
+    box(g,'#3a2418',55,166,50,11,3);box(g,'#ffd87a',74,165,12,13,2)
+    if(id==='raka'){g.strokeStyle='#5a3418';g.lineWidth=7;g.beginPath();g.moveTo(58,106);g.lineTo(34,178);g.stroke();box(g,'#8a5a30',16,178,34,32,7);box(g,'#a8743e',16,178,34,12,5)}
+    g.save();g.translate(80,62);g.scale(.84,.84);g.translate(-80,-76)
     if(style===1)box(g,hair,30,36,100,96,40)
-    dot(g,'#f2c49a',80,76,44,42)
-    shape(g,hair,()=>{g.moveTo(36,72);g.bezierCurveTo(30,16,130,16,124,72);g.bezierCurveTo(108,46,70,54,36,72)})
-    if(style===2)dot(g,hair,80,24,18)
+    dot(g,skin,80,76,44,42)
+    shape(g,hair,()=>{g.moveTo(36,72);g.bezierCurveTo(26,10,104,4,128,30);g.lineTo(118,34);g.bezierCurveTo(130,48,126,62,124,72);g.bezierCurveTo(108,46,70,54,36,72)})
+    if(style===2)dot(g,hair,80,18,18)
     const line=()=>{g.lineWidth=4;g.strokeStyle=INK;g.stroke()}
     for(const x of [66,98]){
       if(f.blink||f.mood==='tidur'){g.beginPath();g.moveTo(x-8,80);g.quadraticCurveTo(x,87,x+8,80);line()}
@@ -47,7 +56,8 @@ function draw(id:string,f:Face){
     else if(f.mood==='sakit'){g.beginPath();g.moveTo(72,108);g.quadraticCurveTo(82,97,92,108);line();g.fillStyle='#fff6e4';g.fillRect(96,48,26,11);g.strokeRect(96,48,26,11);dot(g,'#8fd0f0',44,92,5,8)}
     else if(f.mood==='tidur')dot(g,'#5a1c1c',82,103,4,5)
     else{g.beginPath();g.arc(82,98,9,.15*Math.PI,.85*Math.PI);line()}
-  }))
+    g.restore()
+  }),'#ffcf6a',4)
 }
 const cache=new Map<string,HTMLCanvasElement>()
 export const calm:Face={mood:'biasa',blink:false,open:false}

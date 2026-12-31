@@ -4,7 +4,8 @@ import type {Run} from '../core/types'
 import {makeRoom} from '../core/scavenge'
 import {bricks,canvas,cobble,crateFace,faceKey,person,textCard,zombiePaper} from './paper'
 import {face,type Face} from './mood'
-import {godRays,goldenHour,Particles,plants,postprocess} from './fx'
+import {Reflector} from 'three/addons/objects/Reflector.js'
+import {goldenHour,Particles,plants,postprocess} from './fx'
 import {slowDevice} from './quality'
 
 export interface StreetEvents { crate:(i:number)=>void; caught:()=>void; gate:()=>void }
@@ -26,20 +27,20 @@ const WALLS:Record<string,[string,string,string,string,string]>={ // dinding kir
 export class Street{
   private renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
   private scene=new THREE.Scene()
-  private camera=new THREE.PerspectiveCamera(42,390/420,.1,80)
+  private camera=new THREE.PerspectiveCamera(44,390/500,.1,80)
   private key='';private ev!:StreetEvents;private opened=new Set<number>()
   private hero!:THREE.Group;private party:THREE.Group[]=[];private trail:THREE.Vector3[]=[]
   private zombies:{o:THREE.Group;speed:number;home:number;t:number}[]=[]
   private crates:THREE.Object3D[]=[];private pops:{o:THREE.Mesh;t:number}[]=[]
   private stick={x:0,y:0,id:-1,ox:0,oy:0};private keys=new Set<string>()
-  private last=0;private fx!:ReturnType<typeof postprocess>|null;private particles!:Particles;private env!:THREE.Texture;private dts:number[]=[];private grace=1.2;private done=false;private happy=0
+  private last=0;private mirror:Reflector|null=null;private wet!:THREE.MeshStandardMaterial;private fx!:ReturnType<typeof postprocess>|null;private particles!:Particles;private env!:THREE.Texture;private dts:number[]=[];private grace=1.2;private done=false;private happy=0
   private crew:{g:THREE.Group;id:string;hp:number;key:string;seed:number}[]=[];private faces=new Map<string,THREE.Texture>()
   readonly el=this.renderer.domElement
 
   constructor(){
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(390,420,false)
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(390,500,false)
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap
-    this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.9
+    this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05
     this.env=goldenHour(this.renderer);this.fx=postprocess(this.renderer,this.scene,this.camera)
     this.el.dataset.testid='street'
     this.el.style.cssText='width:100%;height:auto;touch-action:none;display:block'
@@ -68,26 +69,31 @@ export class Street{
     sc.traverse(o=>{const m=o as THREE.Mesh;if(m.geometry){m.geometry.dispose();for(const x of [m.material].flat()){(x as THREE.MeshBasicMaterial).map?.dispose();x.dispose()}}})
     sc.clear();this.faces.clear();this.happy=0;this.party=[];this.zombies=[];this.crates=[];this.pops=[];this.trail=[];this.grace=1.2;this.done=false
     Object.assign(this.stick,{id:-1,x:0,y:0});this.keys.clear()
-    sc.background=new THREE.Color(s.loc==='halim'?'#f2b878':'#a9cbe6')
-    sc.environment=this.env;sc.fog=new THREE.Fog('#e8a870',15,36)
-    this.particles=new Particles();sc.add(this.particles.object,plants(run.seed+run.day),godRays())
-    sc.add(new THREE.HemisphereLight('#cfe0ff','#7a4a40',.85))
-    const sun=new THREE.DirectionalLight('#ffa850',2.6);sun.position.set(6,6,-4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=4;sun.shadow.bias=-.001
+    sc.background=new THREE.Color(s.loc==='halim'?'#6a5a78':'#4a5478')
+    sc.environment=this.env;sc.fog=new THREE.Fog('#56587a',9,30)
+    this.particles=new Particles();sc.add(this.particles.object,plants(run.seed+run.day))
+    sc.add(new THREE.HemisphereLight('#a8bcf0','#5a3a40',1.15))
+    const sun=new THREE.DirectionalLight('#ffc08a',1.3);sun.position.set(6,6,-4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=4;sun.shadow.bias=-.001
     Object.assign(sun.shadow.camera,{left:-8,right:8,top:12,bottom:-14,far:40});sc.add(sun)
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(14,24).rotateX(-Math.PI/2),flat('#ffffff',tex(cobble(),5,9)));ground.position.z=-6;ground.receiveShadow=true;sc.add(ground)
-    const [wl,bl,wr,br,roof]=WALLS[s.loc],green=flat('#1f5c4a',undefined,.35,.6),curb=flat('#f2a24a'),trim=flat('#fff6e4'),glass=flat('#bfe8f2',undefined,.08,.5),wood=flat('#8a4a2a'),top=flat(roof)
+    // jalan basah: cermin di bawah batu yang agak tembus
+    const wet=flat('#6c6a80',tex(cobble(),5,9),.18,.2);wet.transparent=!!this.fx;wet.opacity=this.fx?.68:1;this.wet=wet
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(14,24).rotateX(-Math.PI/2),wet);ground.position.z=-6;ground.receiveShadow=true;sc.add(ground)
+    this.mirror=null
+    if(this.fx){const m=new Reflector(new THREE.PlaneGeometry(14,24),{textureWidth:390,textureHeight:500,color:0x9999aa});m.rotation.x=-Math.PI/2;m.position.set(0,-.01,-6);sc.add(m);this.mirror=m}
+    const [wl,bl,wr,br,roof]=WALLS[s.loc],green=flat('#1f5c4a',undefined,.35,.6),curb=flat('#f2a24a'),trim=flat('#fff6e4'),glass=flat('#bfe8f2',undefined,.08,.5),wood=flat('#8a4a2a'),top=flat(roof),lit=new THREE.MeshStandardMaterial({color:'#ffd9a0',emissive:'#ffab45',emissiveIntensity:1.5,roughness:.2})
     for(const k of [-1,1]){
       const wall=flat('#ffffff',tex(bricks(k<0?wl:wr,k<0?bl:br),1.5,1.2))
       for(let i=0;i<4;i++){const z=1.5-i*4.3,h=3+((i+(k>0?1:0))%2)*.8
         sc.add(box(1.2,h,4,wall,k*4,h/2,z),box(1.5,.22,4.2,top,k*3.9,h+.1,z),box(.1,.14,4,trim,k*3.38,1.75,z))
-        for(const dz of [-1,1]){sc.add(box(.08,.85,.75,trim,k*3.37,2.4,z+dz),box(.1,.7,.6,glass,k*3.35,2.4,z+dz))}
+        for(const dz of [-1,1]){sc.add(box(.08,.85,.75,trim,k*3.37,2.4,z+dz),box(.1,.7,.6,(i*2+dz+k+8)%3?lit:glass,k*3.35,2.4,z+dz))}
+        sc.add(box(.1,.8,.95,lit,k*3.37,.85,z-(i%2?.9:-.9)),box(.4,.12,1.2,top,k*3.25,1.4,z-(i%2?.9:-.9)))
         sc.add(box(.1,1.4,.8,wood,k*3.36,.7,z+(i%2?.9:-.9)))}
       for(let z=3;z>-14;z-=.55)sc.add(box(.32,.14,.48,curb,k*2.8,.07,z))
-      for(const z of [-1.5,-6.5,-11.5]){sc.add(box(.11,2.3,.11,green,k*3,1.15,z),box(.3,.3,.3,new THREE.MeshBasicMaterial({color:'#ffe39a'}),k*3,2.45,z),box(.42,.1,.42,green,k*3,2.66,z))}
+      for(const z of [-1.5,-6.5,-11.5]){sc.add(box(.11,2.3,.11,green,k*3,1.15,z),box(.3,.3,.3,new THREE.MeshBasicMaterial({color:'#fff0c8'}),k*3,2.45,z),box(.42,.1,.42,green,k*3,2.66,z))}
       for(const z of [-4,-9]){const l=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshBasicMaterial({color:'#ff8a3a'}));l.scale.y=1.15;l.position.set(k*3.05,2.15,z);sc.add(l)}
     }
-    const img=new Image();img.onload=()=>{if(!sc.children.includes(back))return;back.material.map=tex(canvas(780,600,g=>g.drawImage(img,0,0,780,600)));back.material.color.set('#fff');back.material.needsUpdate=true};
-    const back=new THREE.Mesh(new THREE.PlaneGeometry(10.4,8),new THREE.MeshBasicMaterial({color:'#a9cbe6',fog:false}));back.position.set(0,3.6,-15.2);sc.add(back);img.src=bg
+    const img=new Image();img.onload=()=>{if(!sc.children.includes(back))return;back.material.map=tex(canvas(780,600,g=>g.drawImage(img,0,0,780,600)));back.material.color.set('#8c8cb4');back.material.needsUpdate=true};
+    const back=new THREE.Mesh(new THREE.PlaneGeometry(10.4,8),new THREE.MeshBasicMaterial({color:'#4a5478',fog:false}));back.position.set(0,3.6,-15.2);sc.add(back);img.src=bg
     // gerbang ke ruang berikutnya
     for(const k of [-1,1])sc.add(box(1.7,2.6,.4,green,k*2.1,1.3,-13))
     sc.add(box(5.9,.5,.5,curb,0,2.85,-13))
@@ -97,8 +103,8 @@ export class Street{
     const zc=zombiePaper()
     this.zombies=room.zombies.map((z,i)=>{const o=this.actor(zc,1.5);o.position.set(z.x,0,z.z);return {o,speed:z.speed,home:z.z,t:i*1.7}})
     const lead=run.crew.find(c=>c.task==='jarah')??run.crew[0]
-    this.hero=this.actor(person(lead.id),1.55)
-    this.party=run.crew.filter(c=>c!==lead).map((c,i)=>{const o=this.actor(person(c.id),1.35);o.position.set(i%2?.8:-.8,0,1+i*.3);return o})
+    this.hero=this.actor(person(lead.id),1.9)
+    this.party=run.crew.filter(c=>c!==lead).map((c,i)=>{const o=this.actor(person(c.id),1.7);o.position.set(i%2?1.1:-1.1,0,1+i*.3);return o})
     this.crew=[lead,...run.crew.filter(c=>c!==lead)].map((c,i)=>({g:i?this.party[i-1]:this.hero,id:c.id,hp:c.hp,key:'',seed:i*1.3}))
   }
   /** ganti gambar wajah di kartu */
@@ -118,7 +124,7 @@ export class Street{
     this.walk(this.hero,moving,t,x)
     this.trail.unshift(h.clone());this.trail.length=Math.min(this.trail.length,80)
     this.party.forEach((p,i)=>{const to=this.trail[Math.min(this.trail.length-1,(i+1)*18)];const d=to.x-p.position.x
-      if(p.position.distanceTo(to)>.7){p.position.lerp(to,Math.min(1,dt*5));this.walk(p,true,t+i,d)}else this.walk(p,false,t+i,d)})
+      if(p.position.distanceTo(to)>1.15){p.position.lerp(to,Math.min(1,dt*5));this.walk(p,true,t+i,d)}else this.walk(p,false,t+i,d)})
     this.grace-=dt;this.happy-=dt
     const danger=this.zombies.some(z=>z.o.position.distanceTo(h)<2.8)
     for(const a of this.crew)this.express(a,face({hp:a.hp,danger,happy:this.happy>0,scene:'jalan',t:t+a.seed}))
@@ -133,11 +139,13 @@ export class Street{
     if(h.z<=-12.6&&Math.abs(h.x)<1.3&&!this.done)this.ev.gate()
     for(const p of this.pops){p.t+=dt;p.o.position.y+=dt*.9;(p.o.material as THREE.Material).opacity=Math.max(0,1.8-p.t)}
     this.pops=this.pops.filter(p=>p.t<1.8||(this.scene.remove(p.o),false))
-    this.camera.position.set(h.x*.35,4.1,h.z+6.4);this.camera.lookAt(h.x*.35,.9,h.z-2.2)
+    this.camera.position.set(h.x*.35,3.1,h.z+6.2);this.camera.lookAt(h.x*.35,1.35,h.z-2.6)
     this.particles.update(dt,h,moving)
     if(this.fx){this.fx.render(moving);this.dts.push(raw);if(this.dts.length>30)this.dts.shift()
       // perangkat lambat: matikan pascaproses, kontrol tetap lancar
-      if(slowDevice(this.dts))this.fx=null}
+      if(slowDevice(this.dts)){this.fx=null
+        if(this.mirror){this.scene.remove(this.mirror);this.mirror.dispose();this.mirror=null}
+        this.wet.transparent=false;this.wet.opacity=1;this.wet.needsUpdate=true}}
     else this.renderer.render(this.scene,this.camera)
   }
   private loot:string[]=[]

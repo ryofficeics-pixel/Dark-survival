@@ -26,7 +26,7 @@ interface Actor{id:string;hp:number;task:string;danger:boolean;seed:number}
 const actorFace=(a:Actor,t:number)=>face({hp:a.hp,danger:a.danger,happy:false,scene:a.task==='istirahat'?'tidur':'jalan',t:t+a.seed})
 export function chibi(id:string,task:string,hp=100,danger=false){
   const c=new Container(),body=new Container(),a:Actor={id,task,hp,danger,seed:[...id].reduce((n,x)=>n+x.charCodeAt(0),0)%34/10}
-  const sprite=new Sprite(frame(id,actorFace(a,0)));sprite.anchor.set(.5,.97);sprite.scale.set(.32);sprite.label='face';(sprite as any).actor=a
+  const sprite=new Sprite(frame(id,actorFace(a,0)));sprite.anchor.set(.5,.96);sprite.scale.set(.29);sprite.label='face';(sprite as any).actor=a
   body.label='bob';body.addChild(sprite)
   if(task==='jaga')body.addChild(new Graphics().roundRect(-4,-24,28,6,2).fill(0x333a40).stroke({color:0x3a241a,width:2}))
   if(task==='istirahat')body.addChild(label('z z',18,-62,13))
