@@ -4,11 +4,14 @@ import type {Run} from '../core/types'
 import {makeRoom} from '../core/scavenge'
 import {bricks,canvas,cobble,crateFace,faceKey,person,textCard,zombiePaper} from './paper'
 import {face,type Face} from './mood'
+import {godRays,goldenHour,Particles,plants,postprocess} from './fx'
+import {slowDevice} from './quality'
 
 export interface StreetEvents { crate:(i:number)=>void; caught:()=>void; gate:()=>void }
 const ICON={makanan:'🍚',bbm:'⛽',obat:'💊',amunisi:'🔫',rongsokan:'🔩'} as const
 const tex=(c:HTMLCanvasElement|HTMLImageElement,rx=1,ry=1)=>{const t=new THREE.Texture(c);t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;t.anisotropy=4;if(rx!==1||ry!==1){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry)}return t}
-const flat=(color:THREE.ColorRepresentation,map?:THREE.Texture)=>new THREE.MeshLambertMaterial({color,map:map??null})
+/** material PBR; tekstur sekaligus jadi peta tonjolan */
+const flat=(color:THREE.ColorRepresentation,map?:THREE.Texture,roughness=.85,metalness=0)=>new THREE.MeshStandardMaterial({color,map:map??null,bumpMap:map??null,bumpScale:2.5,roughness,metalness,envMapIntensity:.7})
 const box=(w:number,h:number,d:number,m:THREE.Material,x:number,y:number,z:number)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
 /** kartu kertas berdiri, titik nol di kaki */
 function card(c:HTMLCanvasElement,h:number){
@@ -29,13 +32,16 @@ export class Street{
   private zombies:{o:THREE.Group;speed:number;home:number;t:number}[]=[]
   private crates:THREE.Object3D[]=[];private pops:{o:THREE.Mesh;t:number}[]=[]
   private stick={x:0,y:0,id:-1,ox:0,oy:0};private keys=new Set<string>()
-  private last=0;private grace=1.2;private done=false;private happy=0
+  private last=0;private fx!:ReturnType<typeof postprocess>|null;private particles!:Particles;private env!:THREE.Texture;private dts:number[]=[];private grace=1.2;private done=false;private happy=0
   private crew:{g:THREE.Group;id:string;hp:number;key:string;seed:number}[]=[];private faces=new Map<string,THREE.Texture>()
   readonly el=this.renderer.domElement
 
   constructor(){
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.setSize(390,420,false)
-    this.renderer.shadowMap.enabled=true;this.el.dataset.testid='street'
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(390,420,false)
+    this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap
+    this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.9
+    this.env=goldenHour(this.renderer);this.fx=postprocess(this.renderer,this.scene,this.camera)
+    this.el.dataset.testid='street'
     this.el.style.cssText='width:100%;height:auto;touch-action:none;display:block'
     this.el.addEventListener('pointerdown',e=>{Object.assign(this.stick,{id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0});this.el.setPointerCapture(e.pointerId)})
     this.el.addEventListener('pointermove',e=>{if(e.pointerId!==this.stick.id)return
@@ -59,15 +65,17 @@ export class Street{
   }
   private build(run:Run,bg:string){
     const s=run.scav!,room=makeRoom(run),sc=this.scene
-    sc.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh){m.geometry.dispose();for(const x of [m.material].flat()){(x as THREE.MeshBasicMaterial).map?.dispose();x.dispose()}}})
+    sc.traverse(o=>{const m=o as THREE.Mesh;if(m.geometry){m.geometry.dispose();for(const x of [m.material].flat()){(x as THREE.MeshBasicMaterial).map?.dispose();x.dispose()}}})
     sc.clear();this.faces.clear();this.happy=0;this.party=[];this.zombies=[];this.crates=[];this.pops=[];this.trail=[];this.grace=1.2;this.done=false
     Object.assign(this.stick,{id:-1,x:0,y:0});this.keys.clear()
-    sc.background=new THREE.Color(s.loc==='halim'?'#f2b878':'#86cdea')
-    sc.add(new THREE.HemisphereLight('#fff4e0','#7a5a6a',2.1))
-    const sun=new THREE.DirectionalLight('#ffd9a0',1.6);sun.position.set(5,9,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
+    sc.background=new THREE.Color(s.loc==='halim'?'#f2b878':'#a9cbe6')
+    sc.environment=this.env;sc.fog=new THREE.Fog('#e8a870',15,36)
+    this.particles=new Particles();sc.add(this.particles.object,plants(run.seed+run.day),godRays())
+    sc.add(new THREE.HemisphereLight('#cfe0ff','#7a4a40',.85))
+    const sun=new THREE.DirectionalLight('#ffa850',2.6);sun.position.set(6,6,-4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=4;sun.shadow.bias=-.001
     Object.assign(sun.shadow.camera,{left:-8,right:8,top:12,bottom:-14,far:40});sc.add(sun)
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(14,24).rotateX(-Math.PI/2),flat('#ffffff',tex(cobble(),5,9)));ground.position.z=-6;ground.receiveShadow=true;sc.add(ground)
-    const [wl,bl,wr,br,roof]=WALLS[s.loc],green=flat('#1f5c4a'),curb=flat('#f2a24a'),trim=flat('#fff6e4'),glass=flat('#bfe8f2'),wood=flat('#8a4a2a'),top=flat(roof)
+    const [wl,bl,wr,br,roof]=WALLS[s.loc],green=flat('#1f5c4a',undefined,.35,.6),curb=flat('#f2a24a'),trim=flat('#fff6e4'),glass=flat('#bfe8f2',undefined,.08,.5),wood=flat('#8a4a2a'),top=flat(roof)
     for(const k of [-1,1]){
       const wall=flat('#ffffff',tex(bricks(k<0?wl:wr,k<0?bl:br),1.5,1.2))
       for(let i=0;i<4;i++){const z=1.5-i*4.3,h=3+((i+(k>0?1:0))%2)*.8
@@ -79,7 +87,7 @@ export class Street{
       for(const z of [-4,-9]){const l=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshBasicMaterial({color:'#ff8a3a'}));l.scale.y=1.15;l.position.set(k*3.05,2.15,z);sc.add(l)}
     }
     const img=new Image();img.onload=()=>{if(!sc.children.includes(back))return;back.material.map=tex(canvas(780,600,g=>g.drawImage(img,0,0,780,600)));back.material.color.set('#fff');back.material.needsUpdate=true};
-    const back=new THREE.Mesh(new THREE.PlaneGeometry(10.4,8),new THREE.MeshBasicMaterial({color:'#86cdea'}));back.position.set(0,3.6,-15.2);sc.add(back);img.src=bg
+    const back=new THREE.Mesh(new THREE.PlaneGeometry(10.4,8),new THREE.MeshBasicMaterial({color:'#a9cbe6',fog:false}));back.position.set(0,3.6,-15.2);sc.add(back);img.src=bg
     // gerbang ke ruang berikutnya
     for(const k of [-1,1])sc.add(box(1.7,2.6,.4,green,k*2.1,1.3,-13))
     sc.add(box(5.9,.5,.5,curb,0,2.85,-13))
@@ -100,7 +108,7 @@ export class Street{
     const m=a.g.children[1] as THREE.Mesh;(m.material as THREE.MeshBasicMaterial).map=t
   }
   private tick(ms:number){
-    const dt=Math.min(.05,(ms-this.last)/1000);this.last=ms
+    const raw=(ms-this.last)/1000,dt=Math.min(.1,raw);this.last=ms
     if(!this.el.isConnected||!this.hero)return
     const k=(a:string)=>this.keys.has(a)?1:0
     let x=this.stick.x+k('ArrowRight')-k('ArrowLeft'),z=this.stick.y+k('ArrowDown')-k('ArrowUp')
@@ -126,7 +134,11 @@ export class Street{
     for(const p of this.pops){p.t+=dt;p.o.position.y+=dt*.9;(p.o.material as THREE.Material).opacity=Math.max(0,1.8-p.t)}
     this.pops=this.pops.filter(p=>p.t<1.8||(this.scene.remove(p.o),false))
     this.camera.position.set(h.x*.35,4.1,h.z+6.4);this.camera.lookAt(h.x*.35,.9,h.z-2.2)
-    this.renderer.render(this.scene,this.camera)
+    this.particles.update(dt,h,moving)
+    if(this.fx){this.fx.render(moving);this.dts.push(raw);if(this.dts.length>30)this.dts.shift()
+      // perangkat lambat: matikan pascaproses, kontrol tetap lancar
+      if(slowDevice(this.dts))this.fx=null}
+    else this.renderer.render(this.scene,this.camera)
   }
   private loot:string[]=[]
   setLoot(labels:string[]){this.loot=labels}
